@@ -1,4 +1,4 @@
-from process_data import load_data
+from multilayer_perceptron.process_data import load_data
 import pandas as pd
 
 data = load_data("data/data.csv")

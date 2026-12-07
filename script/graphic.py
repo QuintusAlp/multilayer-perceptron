@@ -1,5 +1,5 @@
 import matplotlib.pyplot as plt
-from process_data import FEATURES, load_data
+from multilayer_perceptron.process_data import FEATURES, load_data
 
 data = load_data("data/data.csv")
 
