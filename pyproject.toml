@@ -7,7 +7,11 @@ authors = [
     { name = "quentin alpesse", email = "alpesse.q@outlook.fr" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+]
 
 [project.scripts]
 multilayer-perceptron = "multilayer_perceptron:main"
