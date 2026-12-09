@@ -1,92 +1,17 @@
+from pathlib import Path
+
 import numpy as np
 
+from multilayer_perceptron.functions import (
+    DERIVATIVES,
+    accuracy,
+    cross_entropy,
+    one_hot,
+)
+from multilayer_perceptron.layer import Layer
 from multilayer_perceptron.process_data import FEATURES, encode_labels, load_data
 
 
-# functions
-def sigmoid(z):
-    return 1 / (1 + np.exp(-z))
-
-
-def sigmoid_derivee(a):
-    return a * (1 - a)
-
-
-def softmax(z):
-    exp = np.exp(
-        z - z.max(axis=1, keepdims=True)
-    )  # subtract the row max: avoids overflow
-    return exp / exp.sum(axis=1, keepdims=True)  # each row sums to 1
-
-
-ACTIVATIONS = {"sigmoid": sigmoid, "softmax": softmax}
-# derivative of each activation, written with its OUTPUT a (already stored by forward)
-DERIVATIVES = {"sigmoid": sigmoid_derivee}
-
-
-def one_hot(y, n_classes=2):
-    """Turn labels [0, 1, 1] into rows [[1, 0], [0, 1], [0, 1]]: one column per class."""
-    return np.eye(n_classes)[y]
-
-
-def cross_entropy(P, Y, eps=1e-15):
-    """Mean loss: -log(probability given to the true class), averaged over the rows.
-
-    P: predicted probabilities (n, n_classes), each row sums to 1 (softmax output)
-    Y: one-hot true labels    (n, n_classes)
-    """
-    P = np.clip(P, eps, 1 - eps)  # avoid log(0) = -inf
-    return -np.mean(np.sum(Y * np.log(P), axis=1))
-
-
-def accuracy(P, Y):
-    """Share of rows where the most probable class is the true class."""
-    return np.mean(P.argmax(axis=1) == Y.argmax(axis=1))
-
-
-# layer
-class Layer:
-    def __init__(
-        self, n_neurons, activation="sigmoid", weights_initializer="heUniform"
-    ):
-        self.n_neurons = n_neurons
-        self.activation = activation
-        self.weights_initializer = weights_initializer
-        self.weight = None  # created later, by initiate()
-        self.bias = None
-
-    def initiate(self, n_inputs, rng):
-        """Create W and b, once the number of inputs is known."""
-        if self.weights_initializer == "heUniform":
-            limit = np.sqrt(6 / n_inputs)
-        elif self.weights_initializer == "xavierUniform":
-            limit = np.sqrt(6 / (n_inputs + self.n_neurons))
-        else:
-            raise ValueError(f"Unknown initializer: {self.weights_initializer}")
-
-        self.weight = rng.uniform(-limit, limit, size=(n_inputs, self.n_neurons))
-        self.bias = np.zeros(self.n_neurons)
-
-    def forward(self, X):
-        """Compute the layer output: activation(X @ W + b)."""
-        self.input = X  # kept for backpropagation
-        z = X @ self.weight + self.bias
-        self.output = ACTIVATIONS[self.activation](z)  # kept for backpropagation
-        return self.output
-
-    def backward(self, dZ):
-        """Given dZ = dLoss/dZ for this layer, compute the gradients of W and b,
-        and return dA_prev = dLoss/d(input), the gradient to send to the previous layer."""
-        self.dW = self.input.T @ dZ  # (n_inputs, n_neurons): same shape as W
-        self.db = dZ.sum(axis=0)  # (n_neurons,): same shape as b
-        return dZ @ self.weight.T  # (batch, n_inputs): uses W BEFORE any update
-
-    def update(self, lr):
-        self.weight -= lr * self.dW
-        self.bias -= lr * self.db
-
-
-# model
 class Model:
     def __init__(self, n_inputs: int, layers: list[Layer], seed: int = 42) -> None:
         self.mean = None
@@ -121,7 +46,7 @@ class Model:
             dA_prev = self.layers[i].backward(dZ)  # (2) dW, db  +  (3) dA_prev
             if i > 0:  # (4) back through the previous layer's activation
                 prev = self.layers[i - 1]
-                dZ = dA_prev * DERIVATIVES[prev.activation](prev.output)
+                dZ = DERIVATIVES[prev.activation](dA_prev, prev.output)
 
     def update(self, learning_rate: float) -> None:
         """Gradient descent step: move every weight against its gradient."""
@@ -182,6 +107,64 @@ class Model:
     def normalize(self, X: np.ndarray) -> np.ndarray:
         """Apply the stored mean/std to any data (train, valid or new)."""
         return (X - self.mean) / self.std
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        """Probabilities of each class, one row per example: [P(B), P(M)].
+
+        X: RAW features (normalised here, with the mean/std learned by fit)
+        """
+        if self.mean is None:
+            raise ValueError("Cannot predict with an untrained model: call fit() first")
+        return self.forward(self.normalize(X))
+
+    def save(self, path: str) -> None:
+        """Write everything needed to predict later into one .npz file:
+        the topology, the weights and biases, and the normalisation (mean/std)."""
+        if self.mean is None:
+            raise ValueError("Cannot save an untrained model: call fit() first")
+
+        arrays = {
+            "mean": self.mean,
+            "std": self.std,
+            # topology: one entry per layer (the sizes are the shapes of the weights)
+            "activations": np.array([layer.activation for layer in self.layers]),
+            "initializers": np.array(
+                [layer.weights_initializer for layer in self.layers]
+            ),
+        }
+        for i, layer in enumerate(self.layers):
+            arrays[f"weight_{i}"] = layer.weight
+            arrays[f"bias_{i}"] = layer.bias
+
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, **arrays)
+
+    @classmethod
+    def load(cls, path: str) -> "Model":
+        """Rebuild a trained model from a file written by save()."""
+        with np.load(path) as data:
+            # 1. same topology: one Layer per saved activation
+            layers = [
+                Layer(
+                    n_neurons=data[f"weight_{i}"].shape[1],
+                    activation=str(activation),
+                    weights_initializer=str(initializer),
+                )
+                for i, (activation, initializer) in enumerate(
+                    zip(data["activations"], data["initializers"])
+                )
+            ]
+            model = cls(n_inputs=data["weight_0"].shape[0], layers=layers)
+
+            # 2. replace the random weights by the trained ones
+            for i, layer in enumerate(model.layers):
+                layer.weight = data[f"weight_{i}"]
+                layer.bias = data[f"bias_{i}"]
+
+            # 3. same normalisation as during training
+            model.mean = data["mean"]
+            model.std = data["std"]
+        return model
 
 
 if __name__ == "__main__":

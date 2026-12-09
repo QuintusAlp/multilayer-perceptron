@@ -7,7 +7,9 @@ If backprop is correct, the two agree to ~1e-7 or better.
 
 import numpy as np
 
-from multilayer_perceptron.Model import Layer, Model, cross_entropy, one_hot
+from multilayer_perceptron.functions import cross_entropy, one_hot
+from multilayer_perceptron.layer import Layer
+from multilayer_perceptron.model import Model
 from multilayer_perceptron.process_data import FEATURES, encode_labels, load_data
 
 EPS = 1e-5
