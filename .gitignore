@@ -13,3 +13,6 @@ wheels/
 *.png
 data/train.csv
 data/valid.csv
+
+# Trained models and their learning curves
+models/

@@ -2,14 +2,8 @@ from pathlib import Path
 
 import numpy as np
 
-from multilayer_perceptron.functions import (
-    DERIVATIVES,
-    accuracy,
-    cross_entropy,
-    one_hot,
-)
+from multilayer_perceptron.functions import DERIVATIVES, accuracy, cross_entropy
 from multilayer_perceptron.layer import Layer
-from multilayer_perceptron.process_data import FEATURES, encode_labels, load_data
 
 
 class Model:
@@ -166,54 +160,3 @@ class Model:
             model.std = data["std"]
         return model
 
-
-if __name__ == "__main__":
-    train = load_data("data/train.csv")
-    valid = load_data("data/valid.csv")
-
-    X_train = train[FEATURES].to_numpy()
-    X_valid = valid[FEATURES].to_numpy()
-    print("X_train shape:", X_train.shape)  # expect (454, 30)
-    print("X_valid shape:", X_valid.shape)  # expect (115, 30)
-
-    model = Model(
-        n_inputs=X_train.shape[1],  # 30 features
-        layers=[
-            Layer(24, activation="sigmoid", weights_initializer="heUniform"),
-            Layer(24, activation="sigmoid", weights_initializer="heUniform"),
-            Layer(2, activation="softmax", weights_initializer="xavierUniform"),
-        ],
-    )
-    model.fit_normalizer(X_train)  # learn mean/std on train ONLY
-
-    X_train_n = model.normalize(X_train)
-    X_valid_n = model.normalize(X_valid)  # same mean/std as train!
-
-    print(X_train_n.mean(axis=0).round(3))  # expect all ≈ 0
-    print(X_train_n.std(axis=0).round(3))  # expect all ≈ 1
-    print(X_valid_n.mean(axis=0).round(2))  # close to 0, but NOT exactly 0
-
-    for i, layer in enumerate(model.layers):
-        print(
-            f"layer {i}: W {layer.weight.shape}, b {layer.bias.shape}, {layer.activation}"
-        )
-
-    P = model.forward(X_train_n)
-    print("output shape:", P.shape)  # expect (454, 2)
-    print(P[:5].round(3))  # first 5 tumours: [P(B), P(M)]
-    print("all rows sum to 1:", np.allclose(P.sum(axis=1), 1))
-
-    Y_train = one_hot(encode_labels(train).to_numpy())  # B -> [1, 0], M -> [0, 1]
-    print("loss of the untrained network:", round(cross_entropy(P, Y_train), 4))
-
-    # training: mini-batches, shuffled every epoch (the subject's example hyperparameters)
-    Y_valid = one_hot(encode_labels(valid).to_numpy())
-    history = model.fit(
-        X_train,  # raw: fit() learns the normalisation itself
-        Y_train,
-        X_valid,
-        Y_valid,
-        epochs=84,
-        batch_size=8,
-        learning_rate=0.0314,
-    )  # expect loss going down and val_acc well above 0.63 (always B)
