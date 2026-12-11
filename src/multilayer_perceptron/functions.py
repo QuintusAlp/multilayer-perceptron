@@ -53,6 +53,17 @@ def cross_entropy(P, Y, eps=1e-15):
     return -np.mean(np.sum(Y * np.log(P), axis=1))
 
 
+def binary_cross_entropy(p, y, eps=1e-15):
+    """Mean loss for 2 classes: E = -1/N * sum(y*log(p) + (1-y)*log(1-p)).
+
+    p: predicted probability of the positive class (M), shape (n,)
+    y: true labels, 1 for M and 0 for B,                shape (n,)
+    With a 2-class softmax, p = P[:, 1] and this equals cross_entropy(P, Y).
+    """
+    p = np.clip(p, eps, 1 - eps)  # avoid log(0) = -inf
+    return -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))
+
+
 def accuracy(P, Y):
     """Share of rows where the most probable class is the true class."""
     return np.mean(P.argmax(axis=1) == Y.argmax(axis=1))
