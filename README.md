@@ -21,7 +21,7 @@ No machine-learning library: feedforward, backpropagation and gradient descent a
 - [Results](#results)
 - [Project structure](#project-structure)
 - [Saved model format](#saved-model-format)
-- [Exploration and checks](#exploration-and-checks)
+- [Exploration and teaching scripts](#exploration-and-teaching-scripts)
 
 ---
 
@@ -143,8 +143,6 @@ The chain rule gives the gradient of the loss with respect to every weight, from
 | Gradient sent to the previous layer | $dA_{prev} = dZ \, W^T$ |
 | Back through a sigmoid | $dZ = dA \odot A (1 - A)$ |
 
-`script/gradient_check.py` verifies these gradients against a numerical estimate: they agree to a relative error of about $10^{-9}$.
-
 ### 4. Gradient descent
 
 Every weight takes a small step against its gradient, the direction in which the loss decreases fastest:
@@ -232,10 +230,10 @@ P = model.predict(X)  # raw features in, [P(benign), P(malignant)] out
 
 ---
 
-## Exploration and checks
+## Exploration and teaching scripts
 
 | Script | What it does |
 |---|---|
 | `uv run script/explore_data.py` | class balance, mean of each feature per class, correlation with the diagnosis |
 | `uv run script/graphic.py` | histograms of every feature per class, and the correlation heatmap |
-| `uv run script/gradient_check.py` | compares backpropagation with numerical gradients |
+| `uv run script/simple_neural_network.py` | the smallest possible network (2 → 4 → 1), learning XOR in a few lines: feedforward, backpropagation and gradient descent with nothing else around them |
