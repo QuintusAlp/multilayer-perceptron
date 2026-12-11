@@ -25,25 +25,8 @@ def main() -> None:
     p_malignant = P[:, 1]
     predicted = P.argmax(axis=1)  # the most probable class: 1 = M, 0 = B
 
-    # predictions vs truth
-    tp = np.sum((predicted == 1) & (y == 1))  # malignant, found
-    tn = np.sum((predicted == 0) & (y == 0))  # benign, found
-    fp = np.sum((predicted == 1) & (y == 0))  # benign, predicted malignant
-    fn = np.sum((predicted == 0) & (y == 1))  # malignant, missed
-
     print(f"binary cross-entropy: {binary_cross_entropy(p_malignant, y):.4f}")
     print(f"accuracy            : {np.mean(predicted == y):.4f}")
-    print()
-    print("                predicted B  predicted M")
-    print(f"actual B (benign)    {tn:4d}         {fp:4d}")
-    print(f"actual M (malignant) {fn:4d}         {tp:4d}")
-
-    errors = np.flatnonzero(predicted != y)
-    for i in errors:
-        print(
-            f"  error: id {data['id'].iloc[i]}, actual {data['diagnosis'].iloc[i]},"
-            f" P(M) = {p_malignant[i]:.3f}"
-        )
 
 
 if __name__ == "__main__":
